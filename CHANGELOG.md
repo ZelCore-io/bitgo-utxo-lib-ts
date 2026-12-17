@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## 9.39.5 (2026-12-17)
+
+### Features
+
+- **zcash:** NU8 consensus branch id `0x42E13092` (https://zips.z.cash/zip-0280; mainnet height 3685000, testnet 4726000) as `ZcashTransaction.VERSION5_BRANCH_NU8` (580). It is now the default branch for bare v5 Zcash transactions (previously NU7). `VERSION5_BRANCH_NU7` keeps `0x77190AD9`; v4 defaults are unchanged; `setConsensusBranchId` still overrides. NU8 keeps the v5 format and the ZIP 244 signature digest; only the branch id changes.
+- **zcash:** `getZcashConsensusBranchIdForHeight(network, height)` returns the branch id active at a Zcash mainnet or testnet height, NU5 onward.
+
 ## 9.39.4 (2026-11-07)
 
 ### Bug Fixes
