@@ -2,6 +2,8 @@ import * as assert from 'assert';
 import { crypto, payments, script as bscript, Transaction, networks, ECPair } from '../../../src';
 import {
   createPsbtForNetwork,
+  createTransactionBuilderForNetwork,
+  createTransactionFromBuffer,
   getDefaultConsensusBranchIdForVersion,
   getDefaultVersionGroupIdForVersion,
   getZcashConsensusBranchIdForHeight,
@@ -16,6 +18,10 @@ import { getSignatureDigest } from '../../../src/bitgo/zcash/hashZip0244';
 const NU8_BRANCH_ID = 0x42e13092;
 const NU7_BRANCH_ID = 0x77190ad9;
 const NU6_3_BRANCH_ID = 0x37a5165b;
+const NU6_2_BRANCH_ID = 0x5437f330;
+const NU6_1_BRANCH_ID = 0x4dec4df0;
+const NU6_BRANCH_ID = 0xc8e71055;
+const NU5_BRANCH_ID = 0xc2d6d0b4;
 
 // Two transparent P2PKH v5 transactions mined on Zcash mainnet after NU8 activation, the first in
 // the activation block itself. See fixtures/README.md.
@@ -66,12 +72,54 @@ describe('Zcash NU8', function () {
         NU8_BRANCH_ID
       );
     });
+
+    // Where the NU8 default applies. VERSION5_BRANCH_NU8 works on every build path; a bare 5 only
+    // where the branch id is looked up from the version (getDefaultConsensusBranchIdForVersion,
+    // fromBufferWithVersion / createTransactionFromBuffer). The builder and PSBT reject a bare 5
+    // (pre-existing: there is no version group id for it).
+    it('gives VERSION5_BRANCH_NU8 the NU8 branch id on every build path', function () {
+      const txb = createTransactionBuilderForNetwork<number>(networks.zcash, {
+        version: ZcashTransaction.VERSION5_BRANCH_NU8,
+      }) as ZcashTransactionBuilder<number>;
+      assert.strictEqual(txb.tx.version, 5);
+      assert.strictEqual(txb.tx.consensusBranchId, NU8_BRANCH_ID);
+    });
+
+    it('gives a bare 5 the NU8 branch id only when parsing with a version', function () {
+      const buf = Buffer.from(mainnetVectors[0].hex, 'hex');
+      const parsed = createTransactionFromBuffer<number>(buf, networks.zcash, {
+        version: 5,
+      }) as ZcashTransaction<number>;
+      assert.strictEqual(parsed.consensusBranchId, NU8_BRANCH_ID);
+      assert.throws(() => new ZcashTransactionBuilder<number>(networks.zcash).setDefaultsForVersion(networks.zcash, 5));
+      assert.throws(() => createPsbtForNetwork({ network: networks.zcash }, { version: 5 }));
+    });
+
+    // Pre-existing behaviour, kept on purpose: setVersion changes only the version, so a caller that
+    // calls setVersion(5) must set the branch id itself (the ZelCore wallets call setConsensusBranchId).
+    it('keeps the existing branch id on setVersion(5)', function () {
+      const txb = createTransactionBuilderForNetwork<number>(networks.zcash) as ZcashTransactionBuilder<number>;
+      const before = txb.tx.consensusBranchId;
+      assert.strictEqual(before, NU6_3_BRANCH_ID);
+      txb.setVersion(5);
+      assert.strictEqual(txb.tx.version, 5);
+      assert.strictEqual(txb.tx.consensusBranchId, before);
+      txb.setConsensusBranchId(NU8_BRANCH_ID);
+      assert.strictEqual(txb.tx.consensusBranchId, NU8_BRANCH_ID);
+    });
   });
 
   describe('consensus branch id by height', function () {
     const cases: [ZcashNetwork, number, number][] = [
       // mainnet
-      [networks.zcash, 3_428_142, 0x5437f330], // NU6.2
+      [networks.zcash, 1_687_104, NU5_BRANCH_ID],
+      [networks.zcash, 2_726_399, NU5_BRANCH_ID],
+      [networks.zcash, 2_726_400, NU6_BRANCH_ID],
+      [networks.zcash, 3_146_399, NU6_BRANCH_ID],
+      [networks.zcash, 3_146_400, NU6_1_BRANCH_ID],
+      [networks.zcash, 3_364_599, NU6_1_BRANCH_ID],
+      [networks.zcash, 3_364_600, NU6_2_BRANCH_ID],
+      [networks.zcash, 3_428_142, NU6_2_BRANCH_ID],
       [networks.zcash, 3_428_143, NU6_3_BRANCH_ID],
       [networks.zcash, 3_543_404, NU6_3_BRANCH_ID],
       [networks.zcash, 3_543_405, NU7_BRANCH_ID],
@@ -79,6 +127,15 @@ describe('Zcash NU8', function () {
       [networks.zcash, 3_685_000, NU8_BRANCH_ID],
       [networks.zcash, 3_685_001, NU8_BRANCH_ID],
       // testnet
+      [networks.zcashTest, 1_842_420, NU5_BRANCH_ID],
+      [networks.zcashTest, 2_975_999, NU5_BRANCH_ID],
+      [networks.zcashTest, 2_976_000, NU6_BRANCH_ID],
+      [networks.zcashTest, 3_536_499, NU6_BRANCH_ID],
+      [networks.zcashTest, 3_536_500, NU6_1_BRANCH_ID],
+      [networks.zcashTest, 4_051_999, NU6_1_BRANCH_ID],
+      [networks.zcashTest, 4_052_000, NU6_2_BRANCH_ID],
+      [networks.zcashTest, 4_133_999, NU6_2_BRANCH_ID],
+      [networks.zcashTest, 4_134_000, NU6_3_BRANCH_ID],
       [networks.zcashTest, 4_465_025, NU6_3_BRANCH_ID],
       [networks.zcashTest, 4_465_026, NU7_BRANCH_ID],
       [networks.zcashTest, 4_725_999, NU7_BRANCH_ID],
@@ -94,6 +151,24 @@ describe('Zcash NU8', function () {
       assert.throws(() => getZcashConsensusBranchIdForHeight(networks.zcash, 1_687_103));
       assert.throws(() => getZcashConsensusBranchIdForHeight(networks.zcash, -1));
       assert.throws(() => getZcashConsensusBranchIdForHeight(networks.zcash, 1.5));
+      assert.throws(() => getZcashConsensusBranchIdForHeight(networks.zcashTest, 1_842_419));
+    });
+
+    // Zcash-family forks have their own branch ids and must never get Zcash ones.
+    (
+      ['flux', 'zelcash', 'fluxtestnet', 'komodo', 'zclassic', 'bitcoinz', 'hush', 'safecoin', 'bitcoin'] as const
+    ).forEach((name) => {
+      it(`throws for networks.${name}`, function () {
+        assert.throws(
+          () => getZcashConsensusBranchIdForHeight(networks[name] as unknown as ZcashNetwork, 3_685_000),
+          /supports only networks.zcash and networks.zcashTest/
+        );
+      });
+    });
+
+    it('throws for a copy of a Zcash network object', function () {
+      assert.throws(() => getZcashConsensusBranchIdForHeight({ ...networks.zcashTest }, 4_500_000));
+      assert.throws(() => getZcashConsensusBranchIdForHeight({ ...networks.zcash }, 3_685_000));
     });
   });
 
@@ -113,6 +188,11 @@ describe('Zcash NU8', function () {
 
         tx.ins.forEach((input, i) => {
           const [sigBuffer, pubkey] = bscript.decompile(input.script) as Buffer[];
+          // the pubkey is the one the prevout pays to
+          assert.ok(
+            payments.p2pkh({ pubkey, network: networks.zcash }).output?.equals(prevOutputs[i].script),
+            `input ${i} pubkey`
+          );
           const { signature, hashType } = bscript.signature.decode(sigBuffer);
           const digest = getSignatureDigest(tx, i, hashType, prevOutputs);
           assert.ok(ECPair.fromPublicKey(pubkey).verify(digest, signature), `input ${i}`);

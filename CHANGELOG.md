@@ -7,8 +7,10 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 
 ### Features
 
-- **zcash:** NU8 consensus branch id `0x42E13092` (https://zips.z.cash/zip-0280; mainnet height 3685000, testnet 4726000) as `ZcashTransaction.VERSION5_BRANCH_NU8` (580). It is now the default branch for bare v5 Zcash transactions (previously NU7). `VERSION5_BRANCH_NU7` keeps `0x77190AD9`; v4 defaults are unchanged; `setConsensusBranchId` still overrides. NU8 keeps the v5 format and the ZIP 244 signature digest; only the branch id changes.
-- **zcash:** `getZcashConsensusBranchIdForHeight(network, height)` returns the branch id active at a Zcash mainnet or testnet height, NU5 onward.
+- **zcash:** NU8 consensus branch id `0x42E13092` (https://zips.z.cash/zip-0280; mainnet height 3685000, testnet 4726000) as `ZcashTransaction.VERSION5_BRANCH_NU8` (580). Pass it to `setDefaultsForVersion`, `createTransactionBuilderForNetwork` or `createPsbtForNetwork` to build an NU8 transaction. NU8 keeps the v5 format and the ZIP 244 signature digest; only the branch id changes.
+- **zcash:** `getDefaultConsensusBranchIdForVersion(network, 5)` now returns the NU8 id (previously NU7), on mainnet and testnet. A bare version `5` reaches it only through that function and through `fromBufferWithVersion` / `createTransactionFromBuffer` with `{ version: 5 }`. `setDefaultsForVersion` and `createPsbtForNetwork` reject a bare `5`, as before. `VERSION5_BRANCH_NU7` keeps `0x77190AD9`.
+- **zcash:** unchanged, and not covered by the new default: the default Zcash transaction version (`getDefaultTransactionVersion`, still v4 NU6.3), and `setVersion(5)`, which changes only the version and keeps the existing branch id. A caller that uses `setVersion(5)` (as the ZelCore wallets do) must set the branch id itself with `setConsensusBranchId`.
+- **zcash:** `getZcashConsensusBranchIdForHeight(network, height)` returns the branch id active at a Zcash mainnet or testnet height, NU5 onward. It accepts only `networks.zcash` and `networks.zcashTest` and throws for any other network, including Zcash forks such as Flux and Komodo.
 
 ## 9.39.4 (2026-11-07)
 

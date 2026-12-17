@@ -65,12 +65,27 @@ const ZCASH_TESTNET_BRANCH_IDS: [number, number][] = [
 /**
  * @return the consensus branch id of the network upgrade active at `height` on Zcash mainnet or
  * testnet. A transaction to be mined in the next block uses the id for the current tip height + 1.
+ *
+ * Only `networks.zcash` and `networks.zcashTest` (the exported objects themselves) are accepted.
+ * Zcash-family forks (Flux, Komodo, BitcoinZ, Zclassic, ...) use their own branch ids and throw
+ * here, as does a copy of a Zcash network object.
+ *
+ * A transaction built for tip + 1 shortly before an activation height is only valid under the old
+ * branch id: if it is not mined before the activation it never will be, so its expiry height should
+ * not reach past the activation.
  */
 export function getZcashConsensusBranchIdForHeight(network: ZcashNetwork, height: number): number {
+  let table: [number, number][];
+  if (network === networks.zcash) {
+    table = ZCASH_MAINNET_BRANCH_IDS;
+  } else if (network === networks.zcashTest) {
+    table = ZCASH_TESTNET_BRANCH_IDS;
+  } else {
+    throw new Error('getZcashConsensusBranchIdForHeight supports only networks.zcash and networks.zcashTest');
+  }
   if (!Number.isSafeInteger(height) || height < 0) {
     throw new Error(`invalid height ${height}`);
   }
-  const table = network === networks.zcashTest ? ZCASH_TESTNET_BRANCH_IDS : ZCASH_MAINNET_BRANCH_IDS;
   const entry = table.find(([activationHeight]) => height >= activationHeight);
   if (!entry) {
     throw new Error(`no consensus branch id for height ${height} (before NU5)`);
