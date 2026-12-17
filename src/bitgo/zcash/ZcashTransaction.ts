@@ -37,6 +37,46 @@ const NU6_3_BRANCH_ID = 0x37a5165b;
 // NU7 network upgrade, activated on mainnet at block 3543405 (6 November 2026)
 // https://zips.z.cash/zip-0259 — from NU7, only v5 (and v6) transactions are valid (https://zips.z.cash/zip-2003)
 const NU7_BRANCH_ID = 0x77190ad9;
+// NU8 network upgrade, activated on mainnet at block 3685000 (17 December 2026), testnet at 4726000
+// https://zips.z.cash/zip-0280 — v5 transactions stay valid; only the consensus branch id changes for them
+const NU8_BRANCH_ID = 0x42e13092;
+
+// Consensus branch id by activation height, newest first (ZIP 200). Heights from zebra v8.0.1
+// zebra-chain/src/parameters/constants.rs and librustzcash zcash_protocol consensus.rs.
+const ZCASH_MAINNET_BRANCH_IDS: [number, number][] = [
+  [3_685_000, NU8_BRANCH_ID],
+  [3_543_405, NU7_BRANCH_ID],
+  [3_428_143, NU6_3_BRANCH_ID],
+  [3_364_600, NU6_2_BRANCH_ID],
+  [3_146_400, NU6_1_BRANCH_ID],
+  [2_726_400, NU6_BRANCH_ID],
+  [1_687_104, NU5_BRANCH_ID],
+];
+const ZCASH_TESTNET_BRANCH_IDS: [number, number][] = [
+  [4_726_000, NU8_BRANCH_ID],
+  [4_465_026, NU7_BRANCH_ID],
+  [4_134_000, NU6_3_BRANCH_ID],
+  [4_052_000, NU6_2_BRANCH_ID],
+  [3_536_500, NU6_1_BRANCH_ID],
+  [2_976_000, NU6_BRANCH_ID],
+  [1_842_420, NU5_BRANCH_ID],
+];
+
+/**
+ * @return the consensus branch id of the network upgrade active at `height` on Zcash mainnet or
+ * testnet. A transaction to be mined in the next block uses the id for the current tip height + 1.
+ */
+export function getZcashConsensusBranchIdForHeight(network: ZcashNetwork, height: number): number {
+  if (!Number.isSafeInteger(height) || height < 0) {
+    throw new Error(`invalid height ${height}`);
+  }
+  const table = network === networks.zcashTest ? ZCASH_TESTNET_BRANCH_IDS : ZCASH_MAINNET_BRANCH_IDS;
+  const entry = table.find(([activationHeight]) => height >= activationHeight);
+  if (!entry) {
+    throw new Error(`no consensus branch id for height ${height} (before NU5)`);
+  }
+  return entry[1];
+}
 
 export class UnsupportedTransactionError extends Error {
   constructor(message: string) {
@@ -57,6 +97,7 @@ export function getDefaultVersionGroupIdForVersion(version: number): number {
     case 552:
     case 553:
     case 560:
+    case 580:
       return ZIP225_VERSION_GROUP_ID;
   }
   throw new Error(`no value for version ${version}`);
@@ -127,6 +168,7 @@ export function getDefaultConsensusBranchIdForVersion(network: ZcashNetwork, ver
     case ZcashTransaction.VERSION4_BRANCH_NU6_3:
     case ZcashTransaction.VERSION5_BRANCH_NU6_3:
     case ZcashTransaction.VERSION5_BRANCH_NU7:
+    case ZcashTransaction.VERSION5_BRANCH_NU8:
       // https://zips.z.cash/zip-0252
       switch (network) {
         case networks.bitcoinz:
@@ -154,8 +196,8 @@ export function getDefaultConsensusBranchIdForVersion(network: ZcashNetwork, ver
           // Zcash mainnet (and any network not explicitly listed above).
           // Pre-NU6.2 transactions keep the NU6.1 branch id, NU6.2-era
           // transactions keep the NU6.2 branch id, NU6.3 / bare v4
-          // transactions use the NU6.3 branch id, and NU7 / bare v5
-          // transactions use the NU7 branch id.
+          // transactions use the NU6.3 branch id, NU7 transactions use the
+          // NU7 branch id, and NU8 / bare v5 transactions use the NU8 branch id.
           if (
             version === ZcashTransaction.VERSION4_BRANCH_NU6 ||
             version === ZcashTransaction.VERSION5_BRANCH_NU6 ||
@@ -177,7 +219,10 @@ export function getDefaultConsensusBranchIdForVersion(network: ZcashNetwork, ver
           ) {
             return NU6_3_BRANCH_ID;
           }
-          return NU7_BRANCH_ID;
+          if (version === ZcashTransaction.VERSION5_BRANCH_NU7) {
+            return NU7_BRANCH_ID;
+          }
+          return NU8_BRANCH_ID;
       }
   }
   throw new Error(`no value for version ${version}`);
@@ -198,6 +243,7 @@ export class ZcashTransaction<TNumber extends number | bigint = number> extends 
   static VERSION5_BRANCH_NU6_2 = 552;
   static VERSION5_BRANCH_NU6_3 = 553;
   static VERSION5_BRANCH_NU7 = 560;
+  static VERSION5_BRANCH_NU8 = 580;
 
   // 1 if the transaction is post overwinter upgrade, 0 otherwise
   overwintered = 0;

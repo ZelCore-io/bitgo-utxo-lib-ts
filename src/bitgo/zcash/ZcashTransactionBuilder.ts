@@ -121,6 +121,7 @@ export class ZcashTransactionBuilder<TNumber extends number | bigint = number> e
       case ZcashTransaction.VERSION5_BRANCH_NU6_2:
       case ZcashTransaction.VERSION5_BRANCH_NU6_3:
       case ZcashTransaction.VERSION5_BRANCH_NU7:
+      case ZcashTransaction.VERSION5_BRANCH_NU8:
         this.setVersion(5);
         break;
       default:
