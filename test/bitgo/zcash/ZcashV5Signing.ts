@@ -53,9 +53,10 @@ function verifyInputs(tx: ZcashTransaction<number>, prevOuts: ZcashPrevOutput[])
 }
 
 describe('Zcash v5 (NU7) transparent signing, end to end', function () {
-  it('uses the NU7 consensus branch id by default for v5', function () {
+  it('uses the NU7 consensus branch id for VERSION5_BRANCH_NU7', function () {
     assert.strictEqual(ZcashTransaction.VERSION5_BRANCH_NU7, 560);
-    assert.strictEqual(getDefaultConsensusBranchIdForVersion(networks.zcash, 5), NU7_BRANCH_ID);
+    // bare v5 follows the newest upgrade, NU8 since mainnet block 3685000 (see ZcashNu8.ts)
+    assert.strictEqual(getDefaultConsensusBranchIdForVersion(networks.zcash, 5), 0x42e13092);
     assert.strictEqual(
       getDefaultConsensusBranchIdForVersion(networks.zcash, ZcashTransaction.VERSION5_BRANCH_NU7),
       NU7_BRANCH_ID

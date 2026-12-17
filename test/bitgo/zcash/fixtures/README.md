@@ -30,3 +30,19 @@ differently. Its sighash columns therefore do not match the final ZIP 244 that
 the Zcash network enforces, and are no longer asserted. The txid digest did not
 change between the draft and the final spec, so `test/bitgo/zcash/hashZip0244.ts`
 still checks the txids of this file.
+
+## `vectorsNu8Mainnet.json` (mainnet NU8 transactions)
+
+Two transparent P2PKH v5 transactions mined on Zcash mainnet after the NU8
+activation (block 3685000, consensus branch id `0x42E13092`, ZIP 280,
+https://zips.z.cash/zip-0280):
+
+- `5c9ec1f97bf3942d1890178b709854c4e084c349d9f5def08b525e39ea93215d` (block 3685000)
+- `796eafb9ed2d0451ec580a015065aaf87fcd72deb91d45547f3caf703db3591d` (block 3685005)
+
+`hex` is `getrawtransaction <txid> 0` from a zebrad 8.0.1 mainnet node. Each
+`prevouts` entry is the spent output's `scriptPubKey.hex` and `valueZat`, from
+`getrawtransaction <prev txid> 1`, in input order. Any synced mainnet node or
+block explorer returns the same data. The network accepted these signatures, so
+the library's ZIP 244 digest under the NU8 branch id must verify them. Used by
+`test/bitgo/zcash/ZcashNu8.ts`.
